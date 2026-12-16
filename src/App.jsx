@@ -1,16 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import { Sun, Moon } from 'lucide-react';
 import { portfolioData } from './data/portfolioData';
-import { fetchSyncedProjects } from './services/githubSync';
+import { fetchSyncedProjects, getInitialProjects } from './services/githubSync';
 import apolloImg from './assets/apollo11.jpg';
 
 export default function App() {
-  const { personal } = portfolioData;
-  const [projects, setProjects] = useState(portfolioData.projects);
+  const { personal, curatedOverrides } = portfolioData;
+  const [projects, setProjects] = useState(() =>
+    getInitialProjects(portfolioData.projects, curatedOverrides)
+  );
 
-  // Synchronize repositories from GitHub API on load
+  // Synchronize live metadata for pinned repositories from GitHub API on load
   useEffect(() => {
-    fetchSyncedProjects(personal.githubUsername, portfolioData.projects)
+    fetchSyncedProjects(personal.githubUsername, portfolioData.projects, curatedOverrides)
       .then((synced) => {
         if (synced && synced.length > 0) {
           setProjects(synced);
@@ -19,7 +21,7 @@ export default function App() {
       .catch((err) => {
         console.warn('GitHub sync failed, using default projects list:', err);
       });
-  }, [personal.githubUsername]);
+  }, [personal.githubUsername, curatedOverrides]);
 
   // Default mode is light mode (the current way it is) on first entry
   const [darkMode, setDarkMode] = useState(() => {

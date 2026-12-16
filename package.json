@@ -4,7 +4,10 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
+    "sync-pins": "node scripts/syncPinnedRepos.mjs",
+    "predev": "node scripts/syncPinnedRepos.mjs",
     "dev": "vite",
+    "prebuild": "node scripts/syncPinnedRepos.mjs",
     "build": "vite build",
     "preview": "vite preview"
   },

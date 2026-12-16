@@ -1,17 +1,111 @@
+import pinnedReposSnapshot from '../data/pinnedRepos.json';
+
 /**
- * Service to automatically synchronize public repositories from GitHub
- * with fallback to curated portfolio data and caching to avoid rate limits.
+ * Service to display only GitHub pinned repositories, merging build-time pinned
+ * snapshots with curated descriptions and live GitHub REST API metadata.
  */
 
-const CACHE_KEY_PREFIX = 'gh_repos_';
+const CACHE_KEY_PREFIX = 'gh_pinned_repos_v2_';
 const CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes cache
 
-export async function fetchSyncedProjects(username, fallbackProjects = []) {
-  if (!username) return fallbackProjects;
+function buildCuratedMap(fallbackProjects = [], curatedOverrides = []) {
+  const map = new Map();
+  [...curatedOverrides, ...fallbackProjects].forEach((item) => {
+    map.set(item.name.toLowerCase(), item);
+  });
+  return map;
+}
+
+function formatRepoEntry(pinnedRepo, curated, liveRepo) {
+  const repoKey = pinnedRepo.name.toLowerCase();
+  const descriptionSource = liveRepo?.description || pinnedRepo.description;
+  const languageSource = liveRepo?.language || pinnedRepo.language;
+  const topicsSource = Array.isArray(liveRepo?.topics) && liveRepo.topics.length > 0
+    ? liveRepo.topics
+    : (pinnedRepo.topics || []);
+
+  const updatedAt = liveRepo?.pushed_at || liveRepo?.updated_at || pinnedRepo.pushedAt || null;
+  const liveUrl = curated?.liveUrl || liveRepo?.homepage || pinnedRepo.homepage || null;
+  const url = liveRepo?.html_url || pinnedRepo.url || curated?.url;
+  const stars = typeof liveRepo?.stargazers_count === 'number'
+    ? liveRepo.stargazers_count
+    : (pinnedRepo.stars || 0);
+
+  if (curated) {
+    return {
+      ...curated,
+      url,
+      liveUrl,
+      stars,
+      updatedAt,
+      pinOrder: pinnedRepo.pinOrder ?? 999,
+    };
+  }
+
+  const techList = [languageSource, ...topicsSource].filter(Boolean);
+  const techString = techList.length > 0 ? techList.slice(0, 3).join(' · ') : 'Software';
+
+  return {
+    id: repoKey,
+    name: liveRepo?.name || pinnedRepo.name,
+    url,
+    liveUrl,
+    description: descriptionSource || 'Open source repository.',
+    tech: techString,
+    stars,
+    updatedAt,
+    pinOrder: pinnedRepo.pinOrder ?? 999,
+  };
+}
+
+function sortPinnedProjects(list) {
+  const nonPortfolio = list
+    .filter((p) => p.name.toLowerCase() !== 'portfolio')
+    .sort((a, b) => {
+      const timeA = a.updatedAt ? Date.parse(a.updatedAt) : 0;
+      const timeB = b.updatedAt ? Date.parse(b.updatedAt) : 0;
+      if (timeB !== timeA) return timeB - timeA;
+      return (a.pinOrder ?? 999) - (b.pinOrder ?? 999);
+    });
+
+  const portfolio = list.filter((p) => p.name.toLowerCase() === 'portfolio');
+  return [...nonPortfolio, ...portfolio];
+}
+
+/**
+ * Returns the initial list of pinned projects immediately from the build-time snapshot.
+ */
+export function getInitialProjects(fallbackProjects = [], curatedOverrides = []) {
+  const pinnedRepos = Array.isArray(pinnedReposSnapshot?.repos) ? pinnedReposSnapshot.repos : [];
+  if (pinnedRepos.length === 0) {
+    return fallbackProjects;
+  }
+
+  const curatedMap = buildCuratedMap(fallbackProjects, curatedOverrides);
+  const formatted = pinnedRepos.map((repo) =>
+    formatRepoEntry(repo, curatedMap.get(repo.name.toLowerCase()), null)
+  );
+  return sortPinnedProjects(formatted);
+}
+
+/**
+ * Refreshes metadata (live timestamps, descriptions, homepage URLs) for pinned repositories.
+ */
+export async function fetchSyncedProjects(
+  username,
+  fallbackProjects = [],
+  curatedOverrides = []
+) {
+  const initial = getInitialProjects(fallbackProjects, curatedOverrides);
+  if (!username) return initial;
+
+  const pinnedRepos = Array.isArray(pinnedReposSnapshot?.repos) ? pinnedReposSnapshot.repos : [];
+  if (pinnedRepos.length === 0) {
+    return initial;
+  }
 
   const cacheKey = `${CACHE_KEY_PREFIX}${username.toLowerCase()}`;
 
-  // 1. Check browser sessionStorage for cached data
   try {
     const cached = sessionStorage.getItem(cacheKey);
     if (cached) {
@@ -24,7 +118,6 @@ export async function fetchSyncedProjects(username, fallbackProjects = []) {
     // Ignore storage parse issues and proceed to fetch
   }
 
-  // 2. Fetch fresh public repositories from GitHub API
   try {
     const response = await fetch(
       `https://api.github.com/users/${username}/repos?sort=updated&per_page=100`,
@@ -36,71 +129,30 @@ export async function fetchSyncedProjects(username, fallbackProjects = []) {
     );
 
     if (!response.ok) {
-      // e.g., Rate limit (403) or not found (404)
-      return fallbackProjects;
+      return initial;
     }
 
     const repos = await response.json();
     if (!Array.isArray(repos)) {
-      return fallbackProjects;
+      return initial;
     }
 
-    // 3. Filter out forks and the special user profile README repo (e.g. austinz2428/austinz2428)
-    const validRepos = repos.filter(
-      (repo) => !repo.fork && repo.name.toLowerCase() !== username.toLowerCase()
-    );
+    const liveRepoMap = new Map(repos.map((repo) => [repo.name.toLowerCase(), repo]));
+    const curatedMap = buildCuratedMap(fallbackProjects, curatedOverrides);
 
-    // Map existing curated projects for quick lookup by lower-case name
-    const curatedMap = new Map();
-    fallbackProjects.forEach((item) => {
-      curatedMap.set(item.name.toLowerCase(), item);
-    });
+    // Filter strictly to the pinned repositories list
+    const mergedPinned = pinnedRepos
+      .filter((pinned) => {
+        const live = liveRepoMap.get(pinned.name.toLowerCase());
+        return !live || !live.fork;
+      })
+      .map((pinned) => {
+        const key = pinned.name.toLowerCase();
+        return formatRepoEntry(pinned, curatedMap.get(key), liveRepoMap.get(key));
+      });
 
-    // 4. Merge live GitHub data with curated overrides
-    const mergedList = validRepos.map((repo) => {
-      const repoKey = repo.name.toLowerCase();
-      const curated = curatedMap.get(repoKey);
+    const finalProjects = sortPinnedProjects(mergedPinned);
 
-      if (curated) {
-        // Keep curated high-quality description & tech, update URL & stats
-        return {
-          ...curated,
-          url: repo.html_url,
-          liveUrl: curated.liveUrl || repo.homepage || null,
-          stars: repo.stargazers_count,
-          updatedAt: repo.pushed_at || repo.updated_at,
-        };
-      }
-
-      // Automatically construct format for any newly added GitHub repository
-      const techList = [repo.language, ...(repo.topics || [])].filter(Boolean);
-      const techString = techList.length > 0 ? techList.slice(0, 3).join(' · ') : 'Software';
-
-      return {
-        id: repoKey,
-        name: repo.name,
-        url: repo.html_url,
-        liveUrl: repo.homepage || null,
-        description: repo.description || 'Open source repository.',
-        tech: techString,
-        stars: repo.stargazers_count,
-        updatedAt: repo.pushed_at || repo.updated_at,
-      };
-    });
-
-    // 5. Order: Put recently active repositories first, anchoring 'Portfolio' at the end
-    const nonPortfolio = mergedList.filter((p) => p.name.toLowerCase() !== 'portfolio');
-    const portfolio = mergedList.filter((p) => p.name.toLowerCase() === 'portfolio');
-
-    // Also include any fallback projects that might be private or not returned by API
-    const returnedNames = new Set(mergedList.map((p) => p.name.toLowerCase()));
-    const missingFallback = fallbackProjects.filter(
-      (p) => !returnedNames.has(p.name.toLowerCase()) && p.name.toLowerCase() !== 'portfolio'
-    );
-
-    const finalProjects = [...nonPortfolio, ...missingFallback, ...portfolio];
-
-    // 6. Cache the merged result
     try {
       sessionStorage.setItem(
         cacheKey,
@@ -115,7 +167,7 @@ export async function fetchSyncedProjects(username, fallbackProjects = []) {
 
     return finalProjects;
   } catch (error) {
-    console.warn('Failed to fetch repos from GitHub API, using fallback data:', error);
-    return fallbackProjects;
+    console.warn('Failed to refresh pinned repo metadata from GitHub API:', error);
+    return initial;
   }
 }

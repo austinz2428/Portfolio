@@ -1,0 +1,72 @@
+{
+  "username": "austinz2428",
+  "syncedAt": "2026-12-16T00:58:40.900Z",
+  "repos": [
+    {
+      "name": "ShipFinder",
+      "url": "https://github.com/austinz2428/ShipFinder",
+      "description": null,
+      "language": "JavaScript",
+      "topics": [],
+      "homepage": null,
+      "stars": 0,
+      "pushedAt": "2026-12-15T19:36:14Z",
+      "pinOrder": 0
+    },
+    {
+      "name": "LR-Compiler",
+      "url": "https://github.com/austinz2428/LR-Compiler",
+      "description": " Left-to-right scanning parser",
+      "language": "C++",
+      "topics": [],
+      "homepage": null,
+      "stars": 0,
+      "pushedAt": "2023-07-30T23:50:09Z",
+      "pinOrder": 1
+    },
+    {
+      "name": "PhotoLocator",
+      "url": "https://github.com/austinz2428/PhotoLocator",
+      "description": "Visual Geolocation using SuperPoint + LightGlue",
+      "language": "Python",
+      "topics": [],
+      "homepage": null,
+      "stars": 0,
+      "pushedAt": "2026-09-12T15:43:15Z",
+      "pinOrder": 2
+    },
+    {
+      "name": "Portfolio",
+      "url": "https://github.com/austinz2428/Portfolio",
+      "description": null,
+      "language": "JavaScript",
+      "topics": [],
+      "homepage": null,
+      "stars": 0,
+      "pushedAt": "2026-10-31T15:35:22Z",
+      "pinOrder": 3
+    },
+    {
+      "name": "Tesla-USB",
+      "url": "https://github.com/austinz2428/Tesla-USB",
+      "description": null,
+      "language": "Python",
+      "topics": [],
+      "homepage": null,
+      "stars": 0,
+      "pushedAt": "2024-06-30T02:30:48Z",
+      "pinOrder": 4
+    },
+    {
+      "name": "headsup",
+      "url": "https://github.com/austinz2428/headsup",
+      "description": null,
+      "language": "Python",
+      "topics": [],
+      "homepage": null,
+      "stars": 0,
+      "pushedAt": "2026-12-15T19:25:17Z",
+      "pinOrder": 5
+    }
+  ]
+}
