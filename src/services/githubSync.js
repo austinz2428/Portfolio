@@ -76,7 +76,7 @@ function sortPinnedProjects(list) {
   return [...nonPortfolio, ...portfolio];
 }
 
-async function fetchJsonWithTimeout(url, options = {}) {
+async function fetchJsonWithTimeout(url, options = {}, includeMeta = false) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
@@ -86,7 +86,11 @@ async function fetchJsonWithTimeout(url, options = {}) {
       signal: controller.signal,
     });
     if (!response.ok) return null;
-    return await response.json();
+    const data = await response.json();
+    if (!includeMeta) return data;
+    const lastModifiedHeader = response.headers.get('last-modified');
+    const lastModifiedMs = lastModifiedHeader ? Date.parse(lastModifiedHeader) : NaN;
+    return { data, lastModifiedMs };
   } catch {
     return null;
   } finally {
@@ -94,17 +98,27 @@ async function fetchJsonWithTimeout(url, options = {}) {
   }
 }
 
-async function fetchLivePinnedRepos(username) {
-  const data = await fetchJsonWithTimeout(
+async function fetchLivePinnedRepos(username, minTimestampMs = 0) {
+  const result = await fetchJsonWithTimeout(
     `https://pinned.berrysauce.dev/get/${encodeURIComponent(username)}`,
-    { cache: 'no-store' }
+    { cache: 'no-store' },
+    true
   );
 
-  if (!Array.isArray(data) || data.length === 0) {
+  if (!result || !Array.isArray(result.data) || result.data.length === 0) {
     return null;
   }
 
-  const normalized = data
+  // Do not let a stale edge-cached response overwrite a newer build-time snapshot
+  if (
+    minTimestampMs > 0 &&
+    Number.isFinite(result.lastModifiedMs) &&
+    result.lastModifiedMs < minTimestampMs
+  ) {
+    return null;
+  }
+
+  const normalized = result.data
     .filter((item) => item && typeof item.name === 'string' && item.name.trim().length > 0)
     .map((item, index) => ({
       name: item.name.trim(),
@@ -202,8 +216,10 @@ export async function fetchSyncedProjects(
     : [];
   const snapshotMap = new Map(snapshotRepos.map((repo) => [repo.name.toLowerCase(), repo]));
 
+  const snapshotSyncedMs = Date.parse(pinnedReposSnapshot?.syncedAt || '') || 0;
+
   const [livePinnedRepos, initialRest] = await Promise.all([
-    fetchLivePinnedRepos(username),
+    fetchLivePinnedRepos(username, snapshotSyncedMs),
     fetchRestRepoMap(username, {
       expectedRepoKeys: snapshotRepos.map((repo) => repo.name.toLowerCase()),
     }),
