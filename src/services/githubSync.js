@@ -1,12 +1,14 @@
 import pinnedReposSnapshot from '../data/pinnedRepos.json';
 
 /**
- * Service to display only GitHub pinned repositories, merging build-time pinned
- * snapshots with curated descriptions and live GitHub REST API metadata.
+ * Service to display only GitHub pinned repositories.
+ * Renders immediately from the build-time pinned snapshot, then fetches live
+ * pinned repository status on load so pinning/unpinning reflects without a rebuild.
  */
 
-const CACHE_KEY_PREFIX = 'gh_pinned_repos_v2_';
-const CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes cache
+const REST_CACHE_KEY_PREFIX = 'gh_rest_repos_v3_';
+const REST_CACHE_TTL_MS = 2 * 60 * 1000; // 2 minutes for REST metadata enrichment
+const REQUEST_TIMEOUT_MS = 5000;
 
 function buildCuratedMap(fallbackProjects = [], curatedOverrides = []) {
   const map = new Map();
@@ -20,16 +22,18 @@ function formatRepoEntry(pinnedRepo, curated, liveRepo) {
   const repoKey = pinnedRepo.name.toLowerCase();
   const descriptionSource = liveRepo?.description || pinnedRepo.description;
   const languageSource = liveRepo?.language || pinnedRepo.language;
-  const topicsSource = Array.isArray(liveRepo?.topics) && liveRepo.topics.length > 0
-    ? liveRepo.topics
-    : (pinnedRepo.topics || []);
+  const topicsSource =
+    Array.isArray(liveRepo?.topics) && liveRepo.topics.length > 0
+      ? liveRepo.topics
+      : pinnedRepo.topics || [];
 
   const updatedAt = liveRepo?.pushed_at || liveRepo?.updated_at || pinnedRepo.pushedAt || null;
   const liveUrl = curated?.liveUrl || liveRepo?.homepage || pinnedRepo.homepage || null;
   const url = liveRepo?.html_url || pinnedRepo.url || curated?.url;
-  const stars = typeof liveRepo?.stargazers_count === 'number'
-    ? liveRepo.stargazers_count
-    : (pinnedRepo.stars || 0);
+  const stars =
+    typeof liveRepo?.stargazers_count === 'number'
+      ? liveRepo.stargazers_count
+      : pinnedRepo.stars || 0;
 
   if (curated) {
     return {
@@ -72,6 +76,100 @@ function sortPinnedProjects(list) {
   return [...nonPortfolio, ...portfolio];
 }
 
+async function fetchJsonWithTimeout(url, options = {}) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
+  try {
+    const response = await fetch(url, {
+      ...options,
+      signal: controller.signal,
+    });
+    if (!response.ok) return null;
+    return await response.json();
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function fetchLivePinnedRepos(username) {
+  const data = await fetchJsonWithTimeout(
+    `https://pinned.berrysauce.dev/get/${encodeURIComponent(username)}`,
+    { cache: 'no-store' }
+  );
+
+  if (!Array.isArray(data) || data.length === 0) {
+    return null;
+  }
+
+  const normalized = data
+    .filter((item) => item && typeof item.name === 'string' && item.name.trim().length > 0)
+    .map((item, index) => ({
+      name: item.name.trim(),
+      url: `https://github.com/${username}/${item.name.trim()}`,
+      description: item.description ? item.description.trim() : null,
+      language: item.language ? item.language.trim() : null,
+      stars: typeof item.stars === 'number' ? item.stars : 0,
+      pinOrder: index,
+    }));
+
+  return normalized.length > 0 ? normalized : null;
+}
+
+async function fetchRestRepoMap(username, { expectedRepoKeys = [], forceFresh = false } = {}) {
+  const cacheKey = `${REST_CACHE_KEY_PREFIX}${username.toLowerCase()}`;
+
+  if (!forceFresh) {
+    try {
+      const cached = sessionStorage.getItem(cacheKey);
+      if (cached) {
+        const { timestamp, repos } = JSON.parse(cached);
+        if (Date.now() - timestamp < REST_CACHE_TTL_MS && Array.isArray(repos)) {
+          const cachedMap = new Map(repos.map((repo) => [repo.name.toLowerCase(), repo]));
+          const hasAllExpected = expectedRepoKeys.every((key) => cachedMap.has(key));
+          if (hasAllExpected) {
+            return { map: cachedMap, fromCache: true };
+          }
+        }
+      }
+    } catch {
+      // Ignore storage parse issues and fetch fresh
+    }
+  }
+
+  const repos = await fetchJsonWithTimeout(
+    `https://api.github.com/users/${encodeURIComponent(username)}/repos?sort=updated&per_page=100`,
+    {
+      headers: {
+        Accept: 'application/vnd.github.v3+json',
+      },
+    }
+  );
+
+  if (!Array.isArray(repos)) {
+    return { map: new Map(), fromCache: false };
+  }
+
+  try {
+    sessionStorage.setItem(
+      cacheKey,
+      JSON.stringify({
+        timestamp: Date.now(),
+        repos,
+      })
+    );
+  } catch {
+    // Ignore storage quota issues
+  }
+
+  return {
+    map: new Map(repos.map((repo) => [repo.name.toLowerCase(), repo])),
+    fromCache: false,
+  };
+}
+
 /**
  * Returns the initial list of pinned projects immediately from the build-time snapshot.
  */
@@ -89,7 +187,7 @@ export function getInitialProjects(fallbackProjects = [], curatedOverrides = [])
 }
 
 /**
- * Refreshes metadata (live timestamps, descriptions, homepage URLs) for pinned repositories.
+ * Fetches current live pinned repositories and enriches them with GitHub REST API metadata.
  */
 export async function fetchSyncedProjects(
   username,
@@ -99,75 +197,57 @@ export async function fetchSyncedProjects(
   const initial = getInitialProjects(fallbackProjects, curatedOverrides);
   if (!username) return initial;
 
-  const pinnedRepos = Array.isArray(pinnedReposSnapshot?.repos) ? pinnedReposSnapshot.repos : [];
-  if (pinnedRepos.length === 0) {
+  const snapshotRepos = Array.isArray(pinnedReposSnapshot?.repos)
+    ? pinnedReposSnapshot.repos
+    : [];
+  const snapshotMap = new Map(snapshotRepos.map((repo) => [repo.name.toLowerCase(), repo]));
+
+  const [livePinnedRepos, initialRest] = await Promise.all([
+    fetchLivePinnedRepos(username),
+    fetchRestRepoMap(username, {
+      expectedRepoKeys: snapshotRepos.map((repo) => repo.name.toLowerCase()),
+    }),
+  ]);
+
+  const activePinnedList = livePinnedRepos || snapshotRepos;
+  if (activePinnedList.length === 0) {
     return initial;
   }
 
-  const cacheKey = `${CACHE_KEY_PREFIX}${username.toLowerCase()}`;
-
-  try {
-    const cached = sessionStorage.getItem(cacheKey);
-    if (cached) {
-      const { timestamp, data } = JSON.parse(cached);
-      if (Date.now() - timestamp < CACHE_TTL_MS && Array.isArray(data) && data.length > 0) {
-        return data;
-      }
-    }
-  } catch (err) {
-    // Ignore storage parse issues and proceed to fetch
-  }
-
-  try {
-    const response = await fetch(
-      `https://api.github.com/users/${username}/repos?sort=updated&per_page=100`,
-      {
-        headers: {
-          Accept: 'application/vnd.github.v3+json',
-        },
-      }
+  let restRepoMap = initialRest.map;
+  if (initialRest.fromCache && livePinnedRepos) {
+    const missingFromCache = livePinnedRepos.some(
+      (repo) => !restRepoMap.has(repo.name.toLowerCase())
     );
-
-    if (!response.ok) {
-      return initial;
+    if (missingFromCache) {
+      const refreshedRest = await fetchRestRepoMap(username, { forceFresh: true });
+      if (refreshedRest.map.size > 0) {
+        restRepoMap = refreshedRest.map;
+      }
     }
-
-    const repos = await response.json();
-    if (!Array.isArray(repos)) {
-      return initial;
-    }
-
-    const liveRepoMap = new Map(repos.map((repo) => [repo.name.toLowerCase(), repo]));
-    const curatedMap = buildCuratedMap(fallbackProjects, curatedOverrides);
-
-    // Filter strictly to the pinned repositories list
-    const mergedPinned = pinnedRepos
-      .filter((pinned) => {
-        const live = liveRepoMap.get(pinned.name.toLowerCase());
-        return !live || !live.fork;
-      })
-      .map((pinned) => {
-        const key = pinned.name.toLowerCase();
-        return formatRepoEntry(pinned, curatedMap.get(key), liveRepoMap.get(key));
-      });
-
-    const finalProjects = sortPinnedProjects(mergedPinned);
-
-    try {
-      sessionStorage.setItem(
-        cacheKey,
-        JSON.stringify({
-          timestamp: Date.now(),
-          data: finalProjects,
-        })
-      );
-    } catch (err) {
-      // Ignore quota exceeded errors
-    }
-
-    return finalProjects;
-  } catch (error) {
-    console.warn('Failed to refresh pinned repo metadata from GitHub API:', error);
-    return initial;
   }
+
+  const curatedMap = buildCuratedMap(fallbackProjects, curatedOverrides);
+
+  const mergedPinned = activePinnedList
+    .filter((pinned) => {
+      const liveRest = restRepoMap.get(pinned.name.toLowerCase());
+      return !liveRest || !liveRest.fork;
+    })
+    .map((pinned) => {
+      const key = pinned.name.toLowerCase();
+      const snap = snapshotMap.get(key);
+      const basePinned = snap
+        ? {
+            ...snap,
+            ...pinned,
+            description: pinned.description || snap.description || null,
+            language: pinned.language || snap.language || null,
+          }
+        : pinned;
+
+      return formatRepoEntry(basePinned, curatedMap.get(key), restRepoMap.get(key));
+    });
+
+  return sortPinnedProjects(mergedPinned);
 }

@@ -33,13 +33,6 @@ export const portfolioData = {
       tech: "Python · Computer Vision",
     },
     {
-      id: "tesla-usb",
-      name: "Tesla-USB",
-      url: "https://github.com/austinz2428/Tesla-USB",
-      description: "Python automation scripts and storage drive management utilities for automotive systems.",
-      tech: "Python · Automation",
-    },
-    {
       id: "lr-compiler",
       name: "LR-Compiler",
       url: "https://github.com/austinz2428/LR-Compiler",
@@ -55,8 +48,15 @@ export const portfolioData = {
     },
   ],
 
-  // Optional curated metadata applied only if the repo is currently pinned on GitHub
+  // Curated metadata applied automatically whenever these repos are pinned on GitHub
   curatedOverrides: [
+    {
+      id: "tesla-usb",
+      name: "Tesla-USB",
+      url: "https://github.com/austinz2428/Tesla-USB",
+      description: "Python automation scripts and storage drive management utilities for automotive systems.",
+      tech: "Python · Automation",
+    },
     {
       id: "stock-predictor",
       name: "Stock-Predictor",
