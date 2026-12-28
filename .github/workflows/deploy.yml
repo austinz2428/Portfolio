@@ -4,7 +4,7 @@ on:
   push:
     branches: ["main"]
   schedule:
-    # Periodically re-sync pinned GitHub repositories automatically
+    # Periodically refresh the repository list and README excerpts
     - cron: "0 */6 * * *"
   workflow_dispatch:
 

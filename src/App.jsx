@@ -1,27 +1,21 @@
 import React, { useState, useEffect } from 'react';
 import { Sun, Moon } from 'lucide-react';
 import { portfolioData } from './data/portfolioData';
-import { fetchSyncedProjects, getInitialProjects } from './services/githubSync';
+import { fetchProjects, getInitialProjects } from './services/githubSync';
 import apolloImg from './assets/apollo11.jpg';
 
 export default function App() {
-  const { personal, curatedOverrides } = portfolioData;
-  const [projects, setProjects] = useState(() =>
-    getInitialProjects(portfolioData.projects, curatedOverrides)
-  );
+  const { personal } = portfolioData;
+  const [projects, setProjects] = useState(getInitialProjects);
 
-  // Synchronize live metadata for pinned repositories from GitHub API on load
+  // Pick up repositories added, removed or edited since the last build
   useEffect(() => {
-    fetchSyncedProjects(personal.githubUsername, portfolioData.projects, curatedOverrides)
-      .then((synced) => {
-        if (synced && synced.length > 0) {
-          setProjects(synced);
-        }
-      })
+    fetchProjects()
+      .then(setProjects)
       .catch((err) => {
-        console.warn('GitHub sync failed, using default projects list:', err);
+        console.warn('GitHub sync failed, showing the last built list:', err);
       });
-  }, [personal.githubUsername, curatedOverrides]);
+  }, []);
 
   // Default mode is light mode (the current way it is) on first entry
   const [darkMode, setDarkMode] = useState(() => {
@@ -111,30 +105,47 @@ export default function App() {
             <ul className="project-list">
               {projects.map((project) => (
                 <li key={project.id} className="project-item">
-                  <div className="project-header">
-                    <a
-                      href={project.url}
-                      className="project-title"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      <span>{project.name}</span>
-                      <span className="arrow" aria-hidden="true">↗</span>
-                    </a>
-                    {project.liveUrl && (
+                  <div className="project-text">
+                    <div className="project-header">
                       <a
-                        href={project.liveUrl}
-                        className="project-demo-badge"
+                        href={project.url}
+                        className="project-title"
                         target="_blank"
                         rel="noopener noreferrer"
-                        title="View live demo"
                       >
-                        Live Demo ↗
+                        <span>{project.name}</span>
+                        <span className="arrow" aria-hidden="true">↗</span>
                       </a>
+                      {project.liveUrl && (
+                        <a
+                          href={project.liveUrl}
+                          className="project-demo-badge"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title="View live demo"
+                        >
+                          Live Demo ↗
+                        </a>
+                      )}
+                    </div>
+                    {project.description && (
+                      <p className="project-desc">{project.description}</p>
                     )}
+                    {project.tech && <p className="project-tech">{project.tech}</p>}
                   </div>
-                  <p className="project-desc">{project.description}</p>
-                  <p className="project-tech">{project.tech}</p>
+                  {project.image && (
+                    <img
+                      key={project.image}
+                      src={project.image}
+                      alt=""
+                      className="project-image"
+                      loading="lazy"
+                      decoding="async"
+                      onError={(event) => {
+                        event.currentTarget.hidden = true;
+                      }}
+                    />
+                  )}
                 </li>
               ))}
             </ul>

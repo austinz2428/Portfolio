@@ -1,0 +1,70 @@
+{
+  "repos": [
+    {
+      "name": "Portfolio",
+      "url": "https://github.com/austinz2428/Portfolio",
+      "description": null,
+      "excerpt": "A minimalist personal website and portfolio built with React, Vite, and Tailwind CSS, featuring an etched Apollo 11 Saturn V launch backdrop.",
+      "image": null,
+      "language": "JavaScript",
+      "topics": [],
+      "homepage": null,
+      "pushedAt": "2026-12-19T18:13:45Z"
+    },
+    {
+      "name": "headsup",
+      "url": "https://github.com/austinz2428/headsup",
+      "description": null,
+      "excerpt": "CIS 2999 course project repository. This repository is for our implementation of a reminder app called Heads Up.",
+      "image": null,
+      "language": "Python",
+      "topics": [],
+      "homepage": null,
+      "pushedAt": "2026-12-15T19:25:17Z"
+    },
+    {
+      "name": "PhotoLocator",
+      "url": "https://github.com/austinz2428/PhotoLocator",
+      "description": "Visual Geolocation using SuperPoint + LightGlue",
+      "excerpt": "Given a street-level photo, this program predicts where it was taken — returning GPS coordinates and a clickable Google Maps link.",
+      "image": "https://raw.githubusercontent.com/austinz2428/PhotoLocator/HEAD/assets/lightglue_matching.jpg",
+      "language": "Python",
+      "topics": [],
+      "homepage": null,
+      "pushedAt": "2026-09-12T15:43:15Z"
+    },
+    {
+      "name": "Stock-Predictor",
+      "url": "https://github.com/austinz2428/Stock-Predictor",
+      "description": "LSTM historial data predictions",
+      "excerpt": null,
+      "image": null,
+      "language": null,
+      "topics": [],
+      "homepage": null,
+      "pushedAt": "2024-06-30T03:05:37Z"
+    },
+    {
+      "name": "Tesla-USB",
+      "url": "https://github.com/austinz2428/Tesla-USB",
+      "description": null,
+      "excerpt": "This tool is designed to recover video files from FAT32 USB drives, particularly those used in certain vehicle recording systems.",
+      "image": null,
+      "language": "Python",
+      "topics": [],
+      "homepage": null,
+      "pushedAt": "2024-06-30T02:30:48Z"
+    },
+    {
+      "name": "LR-Compiler",
+      "url": "https://github.com/austinz2428/LR-Compiler",
+      "description": "Left-to-right scanning parser",
+      "excerpt": null,
+      "image": null,
+      "language": "C++",
+      "topics": [],
+      "homepage": null,
+      "pushedAt": "2023-07-30T23:50:09Z"
+    }
+  ]
+}
