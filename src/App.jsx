@@ -105,47 +105,32 @@ export default function App() {
             <ul className="project-list">
               {projects.map((project) => (
                 <li key={project.id} className="project-item">
-                  <div className="project-text">
-                    <div className="project-header">
+                  <div className="project-header">
+                    <a
+                      href={project.url}
+                      className="project-title"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <span>{project.name}</span>
+                      <span className="arrow" aria-hidden="true">↗</span>
+                    </a>
+                    {project.liveUrl && (
                       <a
-                        href={project.url}
-                        className="project-title"
+                        href={project.liveUrl}
+                        className="project-demo-badge"
                         target="_blank"
                         rel="noopener noreferrer"
+                        title="View live demo"
                       >
-                        <span>{project.name}</span>
-                        <span className="arrow" aria-hidden="true">↗</span>
+                        Live Demo ↗
                       </a>
-                      {project.liveUrl && (
-                        <a
-                          href={project.liveUrl}
-                          className="project-demo-badge"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          title="View live demo"
-                        >
-                          Live Demo ↗
-                        </a>
-                      )}
-                    </div>
-                    {project.description && (
-                      <p className="project-desc">{project.description}</p>
                     )}
-                    {project.tech && <p className="project-tech">{project.tech}</p>}
                   </div>
-                  {project.image && (
-                    <img
-                      key={project.image}
-                      src={project.image}
-                      alt=""
-                      className="project-image"
-                      loading="lazy"
-                      decoding="async"
-                      onError={(event) => {
-                        event.currentTarget.hidden = true;
-                      }}
-                    />
+                  {project.description && (
+                    <p className="project-desc">{project.description}</p>
                   )}
+                  {project.tech && <p className="project-tech">{project.tech}</p>}
                 </li>
               ))}
             </ul>

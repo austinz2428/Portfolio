@@ -7,7 +7,7 @@ import { loadRepos } from './repos';
  * GitHub so added and removed repositories show up without a rebuild.
  */
 
-const CACHE_KEY = 'gh_repos_v5';
+const CACHE_KEY = 'gh_repos_v6';
 const CACHE_TTL_MS = 5 * 60 * 1000;
 const REQUEST_TIMEOUT_MS = 8000;
 
@@ -60,7 +60,6 @@ function toProjects(repos) {
         url: repo.url,
         liveUrl: notes.liveUrl || repo.homepage,
         description: repo.excerpt || notes.description || repo.description,
-        image: repo.image,
         tech: notes.tech || [repo.language, ...repo.topics].filter(Boolean).slice(0, 3).join(' · '),
       };
     });

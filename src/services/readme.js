@@ -1,5 +1,5 @@
 /**
- * Picks a short description and a picture out of a README.
+ * Picks a short description out of a README.
  */
 
 const MAX_LENGTH = 180;
@@ -103,39 +103,4 @@ export function getReadmeExcerpt(markdown) {
       !/^[\w ]{1,20}: ?https?:\/\/\S+$/.test(text) // "Live site: https://…"
   );
   return paragraph ? shorten(paragraph) : null;
-}
-
-// Status badges, icons and logos make poor thumbnails; SVGs are nearly always one of these.
-const NOT_A_PICTURE = /\.svg($|[?#])|shields\.io|badge|devicon|skillicons|readme-stats/i;
-const MIN_WIDTH = 100;
-
-/**
- * Absolute URL of the first real picture in a README, or null. `baseUrl` is
- * the raw-content URL of the README's folder, for resolving relative paths.
- */
-export function getReadmeImage(markdown, baseUrl) {
-  if (!markdown) return null;
-  const images = stripHiddenAndCode(markdown).matchAll(
-    /!\[[^\]]*\]\(\s*(?:<([^>]+)>|([^\s)]+))[^)]*\)|<img\b[^>]*>/gi
-  );
-
-  for (const [tag, bracketed, plain] of images) {
-    const src = bracketed || plain || tag.match(/\ssrc\s*=\s*["']([^"']+)["']/i)?.[1];
-    const width = tag.match(/\swidth\s*=\s*["']?(\d+)(?!\d|%)/i)?.[1];
-    if (!src || NOT_A_PICTURE.test(src) || (width && Number(width) < MIN_WIDTH)) continue;
-
-    try {
-      // A leading slash means the repository root, not the host.
-      const url = new URL(src.replace(/^\/(?!\/)/, ''), baseUrl);
-      if (url.protocol !== 'https:') continue;
-      // Links to a file's GitHub page need to point at the file itself.
-      return url.href.replace(
-        /^https:\/\/github\.com\/([^/]+\/[^/]+)\/(?:blob|raw)\//,
-        'https://raw.githubusercontent.com/$1/'
-      );
-    } catch {
-      // Malformed address: try the next image.
-    }
-  }
-  return null;
 }
