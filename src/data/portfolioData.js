@@ -14,8 +14,14 @@ export const portfolioData = {
   // Optional extras, by exact repository name. The README always wins over
   // `description`, which is only used when a repository has no usable README.
   projectNotes: {
+    Stormline: {
+      liveUrl: "https://stormline-radar.pages.dev/",
+    },
+    "Pool-Hall": {
+      liveUrl: "https://pool-hall.pages.dev/",
+    },
     ShipFinder: {
-      liveUrl: "https://austinz2428.github.io/ShipFinder/",
+      liveUrl: "https://shipfinder.pages.dev/",
       tech: "JavaScript · WebGL · Real-Time AIS",
     },
     headsup: {
